@@ -40,10 +40,10 @@ async function fetchLive(){const r=await fetch("https://api.github.com/repos/eln
  return await decJSON(JSON.parse(await r.text()),key)}
 async function refresh(manual){if(!key)return;if(!manual&&Date.now()-lastTry<30000)return;lastTry=Date.now();$("rf").style.opacity=.4;
  try{snap=await fetchLive();LS.s("colLive",JSON.stringify(snap));stale=""}catch(e){stale=(e&&e.message)||"مفيش اتصال";if(manual)toast(stale)}
- $("rf").style.opacity=1;if(view==="list"){const qv=$("q")?$("q").value:"";render();if(qv&&$("q")){$("q").value=qv;list()}}else if(view==="sent")sentPage()}
+ $("rf").style.opacity=1;if(view==="list"){const qv=$("q")?$("q").value:"";render();if(qv&&$("q")){$("q").value=qv;cList()}}else if(view==="sent")sentPage()}
 let sortBy=LS.g("colSort")||"due";
-let areaF=LS.g("colArea")||"";function setArea(v){areaF=v;LS.s("colArea",v);list()}
-function setSort(v){sortBy=v;LS.s("colSort",v);list()}
+let areaF=LS.g("colArea")||"";function setArea(v){areaF=v;LS.s("colArea",v);cList()}
+function setSort(v){sortBy=v;LS.s("colSort",v);cList()}
 let snap=null,cur=null,entries=[];try{entries=JSON.parse(LS.g("colEntries")||"[]")}catch(e){}
 const save=()=>LS.s("colEntries",JSON.stringify(entries));
 function toast(t){const m=$("msg");m.textContent=t;m.style.display="block";setTimeout(()=>m.style.display="none",2500)}
@@ -54,8 +54,8 @@ function render(){
  if(!snap){$("app").innerHTML=(key?'<div class="card">جاري تحميل القائمة...'+(stale?"<br>"+stale:"")+'</div>':'<div class="card">الرابط ناقص أو تالف. اطلب من المدير رابط جديد.</div>')+mineBar();return}
  $("gen").textContent=snap.t?"آخر تحديث: "+new Date(snap.t).toLocaleString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+(stale?" ⚠":""):"القائمة بتاريخ "+dstr(fromSerial(snap.g));
  if(snap.x&&serial(new Date())>snap.x){$("app").innerHTML='<div class="card late">⚠ الرابط انتهى، اطلب رابط جديد من المدير.</div>'+mineBar();return}
- $("app").innerHTML=(stale?`<div class="card late">${stale} — ده آخر تحديث اتحمّل</div>`:"")+`<div class="g"><input id="q" placeholder="ابحث باسم العميل" oninput="list()"><select id="so" onchange="setSort(this.value)"><option value="due">ترتيب: تاريخ الاستحقاق</option><option value="name">ترتيب: أبجدي</option><option value="rest">ترتيب: الأكبر مديونية</option></select></div><select id="af" onchange="setArea(this.value)"></select><div style="margin:6px 2px" class="mut">العملاء اللي عليهم مديونية: ${snap.r.length} · للاطلاع وتسجيل التحصيل فقط</div><div id="list"></div>`+mineBar();$("so").value=sortBy;list()}
-function list(){const q=($("q").value||"").trim(),t=serial(new Date());
+ $("app").innerHTML=(stale?`<div class="card late">${stale} — ده آخر تحديث اتحمّل</div>`:"")+`<div class="g"><input id="q" placeholder="ابحث باسم العميل" oninput="cList()"><select id="so" onchange="setSort(this.value)"><option value="due">ترتيب: تاريخ الاستحقاق</option><option value="name">ترتيب: أبجدي</option><option value="rest">ترتيب: الأكبر مديونية</option></select></div><select id="af" onchange="setArea(this.value)"></select><div style="margin:6px 2px" class="mut">العملاء اللي عليهم مديونية: ${snap.r.length} · للاطلاع وتسجيل التحصيل فقط</div><div id="list"></div>`+mineBar();$("so").value=sortBy;cList()}
+function cList(){const q=($("q").value||"").trim(),t=serial(new Date());
  const ar=[...new Set(snap.r.map(r=>(r[1]||"").trim()).filter(Boolean))].sort((x,y)=>nk(x).localeCompare(nk(y),"ar")),oh='<option value="">كل المناطق</option>'+ar.map(x=>`<option>${x}</option>`).join("")+(snap.r.some(r=>!(r[1]||"").trim())?'<option value="__none">بدون منطقة</option>':""),af=$("af");
  if(af){if(af.dataset.h!==oh){af.innerHTML=oh;af.dataset.h=oh}if(areaF&&areaF!=="__none"&&!ar.includes(areaF))areaF="";af.value=areaF}
  const a=snap.r.map((r,i)=>({i,n:r[0],a:r[1],rest:r[2]-since(r[0]),due:r[3],dn:r[4]||0})).filter(x=>x.n.includes(q)&&(!areaF||(areaF==="__none"?!(x.a||"").trim():(x.a||"").trim()===areaF))).sort((x,y)=>(x.rest<=0)-(y.rest<=0)||(sortBy==="name"?nk(x.n).localeCompare(nk(y.n),"ar",{numeric:true}):sortBy==="rest"?y.rest-x.rest:(x.due||1e9)-(y.due||1e9)));

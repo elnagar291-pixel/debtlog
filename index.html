@@ -98,10 +98,10 @@ async function load(force){if(!force)await q;const g0=wgen;let r=await g(rng("A2
 function stat(c){const p=c.pay.reduce((a,x)=>a+x,0);return{p,dn:c.dn,rest:c.debt-p-c.dn}}
 function sumDay(ds){const k=findCol(ds);return ds&&k>=0?customers.reduce((a,c)=>a+(c.pay[k]||0),0):0}
 // ===== التنقل =====
-const LV={home:0,customers:1,coll:1,add:2,cust:2,hist:3,adddebt:3,link:1,import:1};let curV="home";
+const LV={home:0,customers:1,coll:1,add:2,cust:2,hist:3,adddebt:3,link:1,import:1,undo:2};let curV="home";
 function hp(v){history.pushState({v},"");curV=v}
-function draw(v,refresh){v==="customers"?(refresh?list():custPage()):v==="coll"?collPage():v==="cust"?openC(cur):render()}
-async function show(v,reload){dirty=false;if(v==="add")v="customers";if(v==="hist"||v==="adddebt")v="cust";if(v==="cust"&&!cur)v="customers";curV=v;draw(v);
+function draw(v,refresh){v==="import"?importPage():v==="customers"?(refresh?custList():custPage()):v==="coll"?collPage():v==="cust"?openC(cur):render()}
+async function show(v,reload){dirty=false;if(v==="add")v="customers";if(v==="hist"||v==="adddebt")v="cust";if(v==="undo")v="import";if(v==="cust"&&!cur)v="customers";curV=v;draw(v);
  if(reload){try{await load()}catch(e){syncErr=true;setSync();return toast("تعذر التحديث: "+e.message)}
   if(curV!==v)return;if(v!=="customers"&&dirty)return;draw(v,true)}}
 async function nav(v){hp(v);await show(v,true)}
@@ -116,11 +116,11 @@ function render(){curV="home";const sm=monthOf(dateCols[0]),now=monthOf(serial(n
  <div class="card tile" onclick="closeMonth()"><b>📅 إقفال الشهر</b><span class="mut">${sm?sm.m+"/"+sm.y:""}</span></div>
  <div class="card tile" onclick="hp('link');linkPage()"><b>🔗 رابط المحصّل</b><span class="mut">للاطلاع فقط</span></div>
  <div class="card tile" onclick="hp('import');importPage()"><b>📥 ترحيل تحصيلات المحصّل</b><span class="mut">من واتساب</span></div>`}
-function custPage(){$("app").innerHTML=`<button class="gr" onclick="history.back()">← الرئيسية</button><div class="g"><input id="q" placeholder="ابحث باسم العميل" oninput="list()"><select id="af" onchange="setArea(this.value)"></select></div><div class="mut" id="lsum" style="margin:6px 2px"></div><div class="g"><select id="so" onchange="setSort(this.value)"><option value="due">ترتيب: تاريخ الاستحقاق</option><option value="name">ترتيب: أبجدي</option><option value="rest">ترتيب: الأكبر مديونية</option></select><button onclick="hp('add');addForm()">+ عميل جديد</button></div><div id="list" style="margin-top:10px"></div>`;$("so").value=sortBy;list()}
+function custPage(){$("app").innerHTML=`<button class="gr" onclick="history.back()">← الرئيسية</button><div class="g"><input id="q" placeholder="ابحث باسم العميل" oninput="custList()"><select id="af" onchange="setArea(this.value)"></select></div><div class="mut" id="lsum" style="margin:6px 2px"></div><div class="g"><select id="so" onchange="setSort(this.value)"><option value="due">ترتيب: تاريخ الاستحقاق</option><option value="name">ترتيب: أبجدي</option><option value="rest">ترتيب: الأكبر مديونية</option></select><button onclick="hp('add');addForm()">+ عميل جديد</button></div><div id="list" style="margin-top:10px"></div>`;$("so").value=sortBy;custList()}
 let areaF=(()=>{try{return localStorage.getItem("areaF")||""}catch(e){return""}})();
-function setArea(v){areaF=v;try{localStorage.setItem("areaF",v)}catch(e){}list()}
-function setSort(v){sortBy=v;try{localStorage.setItem("sortBy",v)}catch(e){}enqueue(()=>put(colL(LAY.act+8)+"2",[[v]]));list()}
-function list(){const el=$("list");if(!el)return;$("so").value=sortBy;const q=($("q")?.value||"").trim(),t=serial(new Date());
+function setArea(v){areaF=v;try{localStorage.setItem("areaF",v)}catch(e){}custList()}
+function setSort(v){sortBy=v;try{localStorage.setItem("sortBy",v)}catch(e){}enqueue(()=>put(colL(LAY.act+8)+"2",[[v]]));custList()}
+function custList(){const el=$("list");if(!el)return;$("so").value=sortBy;const q=($("q")?.value||"").trim(),t=serial(new Date());
  const ar=[...new Set(customers.map(c=>(c.a||"").trim()).filter(Boolean))].sort((x,y)=>nk(x).localeCompare(nk(y),"ar")),oh='<option value="">كل المناطق</option>'+ar.map(x=>`<option>${x}</option>`).join("")+(customers.some(c=>!(c.a||"").trim())?'<option value="__none">بدون منطقة</option>':""),af=$("af");
  if(af){if(af.dataset.h!==oh){af.innerHTML=oh;af.dataset.h=oh}if(areaF&&areaF!=="__none"&&!ar.includes(areaF))areaF="";af.value=areaF}
  let a=customers.filter(c=>c.n.includes(q)&&(!areaF||(areaF==="__none"?!(c.a||"").trim():(c.a||"").trim()===areaF)));
@@ -392,7 +392,7 @@ async function lkCopy(){if(!lkURL)return toast("الرابط لسه بيتجهز
 function colOf(ds){const sm=monthOf(dateCols[0]);if(!sm||!aligned())return -1;const d=fromSerial(ds);if(!d||d.getUTCFullYear()!==sm.y||d.getUTCMonth()+1!==sm.m)return -1;return d.getUTCDate()-1}
 let impRows=[],impWho="";
 function importPage(){curV="import";impRows=[];aiRows=[];const bn=bounds();
- $("app").innerHTML=`<button class="gr" onclick="history.back()">← الرئيسية</button><div class="card"><h3 style="margin:0">📥 ترحيل تحصيلات المحصّل</h3><div class="mut">الصق رسالة الواتساب كاملة اللي بعتهالك المحصّل (بما فيها السطر اللي فيه #DBT)</div><textarea id="impT" class="ta" rows="7" placeholder="الصق الرسالة هنا"></textarea><button onclick="impRead()">قراءة الرسالة</button></div><div id="impOut"></div>
+ $("app").innerHTML=`<button class="gr" onclick="history.back()">← الرئيسية</button><button class="alt" onclick="hp('undo');undoPage()">↩ التراجع عن ترحيل سابق</button><div class="card"><h3 style="margin:0">📥 ترحيل تحصيلات المحصّل</h3><div class="mut">الصق رسالة الواتساب كاملة اللي بعتهالك المحصّل (بما فيها السطر اللي فيه #DBT)</div><textarea id="impT" class="ta" rows="7" placeholder="الصق الرسالة هنا"></textarea><button onclick="impRead()">قراءة الرسالة</button></div><div id="impOut"></div>
  <div class="card"><h3 style="margin:0">📷 تحليل صورة واتساب (ذكاء صناعي)</h3>
  <div class="mut">لو المحصّل بعت التحصيلات رسائل عادية: صوّر الشات واختار الصورة هنا. التطبيق يقرا الرسائل ويطابق الأسماء بقايمة عملائك ويقترح التحصيلات، وانت تراجع وتعدّل قبل الترحيل.</div>
  <span class="mut">مفتاح Gemini (مجاني، مرة واحدة)</span><input type="password" placeholder="AIza..." value="${gemKey()}" onchange="saveGem(this.value)">
@@ -415,9 +415,32 @@ function impShow(){const ok=impRows.filter(r=>r.st==="ok"),tot=ok.reduce((t,r)=>
 function impCommit(){const ok=impRows.filter(r=>r.st==="ok");if(!ok.length)return;const grp={};
  ok.forEach(r=>{const key=r.c.row+"|"+r.k;grp[key]=grp[key]||{c:r.c,k:r.k,a:0};grp[key].a+=r.a});
  Object.values(grp).forEach(x=>{const v=(x.c.pay[x.k]||0)+x.a,row=x.c.row,k=x.k;x.c.pay[k]=v;enqueue(()=>put(colL(6+k)+row,[[v]]))});
- const who=impWho,td=dstr(fromSerial(serial(new Date()))),rows=ok.map(r=>[r.id,dstr(fromSerial(r.d)),r.n,r.a,who,td]);
+ const who=impWho,td=dstr(fromSerial(serial(new Date())))+" "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}),rows=ok.map(r=>[r.id,dstr(fromSerial(r.d)),r.n,r.a,who,td]);
  enqueue(()=>sheetAppend("CollectorLog",["رقم الحركة","تاريخ التحصيل","العميل","المبلغ","المحصّل","تاريخ الترحيل"],rows,["@","@","@","General","@","@"]));
  toast("اترحّل "+ok.length+" تحصيل ✔");history.back()}
+// ===== التراجع عن ترحيل سابق =====
+let undoBlocks=[];
+async function undoPage(){curV="undo";$("app").innerHTML='<button class="gr" onclick="history.back()">← رجوع</button><div class="card">⏳ جاري قراءة سجل الترحيل...</div>';
+ try{const v=(await g("/worksheets('CollectorLog')/usedRange?$select=values")).values,blocks=[];
+  v.slice(1).map((x,i)=>({row:i+2,id:String(x[0]||""),d:dd(x[1]),n:String(x[2]||"").trim(),a:+x[3]||0,who:String(x[4]||""),imp:dd(x[5])})).filter(x=>x.id&&!x.id.startsWith("X:")).forEach(x=>{
+   const b=blocks[blocks.length-1];if(b&&b.who===x.who&&b.imp===x.imp&&b.rows[b.rows.length-1].row===x.row-1)b.rows.push(x);else blocks.push({who:x.who,imp:x.imp,rows:[x]})});
+  undoBlocks=blocks.slice(-5).reverse();if(curV!=="undo")return;
+  $("app").innerHTML='<button class="gr" onclick="history.back()">← رجوع</button>'+(undoBlocks.length?`<div class="card"><b>التراجع عن ترحيل</b><div class="mut" style="line-height:1.7">اختار الترحيل وعلّم على التحصيلات اللي عايز تلغيها. بتتخصم من أعمدة التحصيل في الشيت وبيرجع المتبقي زي ما كان، وتقدر ترحّلها تاني بعد كده.</div></div>`+
+   undoBlocks.map((b,i)=>{const tot=b.rows.reduce((t,r)=>t+r.a,0);return `<div class="card"><div class="row" style="border:0"><b>${i?"ترحيل سابق":"آخر ترحيل"}</b><span class="mut">${esc(b.imp)}</span></div><div class="mut">${esc(b.who||"-")} · ${b.rows.length} تحصيل · ${fmt(tot)}</div>
+    ${b.rows.map(r=>`<div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="uc${r.row}" checked style="width:22px;height:22px;margin:0"><span>${esc(r.n)} <span class="mut">${esc(r.d.slice(0,5))}</span></span></label><b>${fmt(r.a)}</b></div>`).join("")}
+    <button class="alt" onclick="undoDo(${i})">↩ إلغاء المحدد</button></div>`}).join(""):'<div class="card mut">مفيش ترحيلات محفوظة تتلغي</div>')}
+ catch(e){$("app").innerHTML='<button class="gr" onclick="history.back()">← رجوع</button><div class="card red">'+esc(e.message||e)+'</div>'}}
+async function undoDo(bi){const b=undoBlocks[bi],sel=b.rows.filter(r=>$("uc"+r.row)&&$("uc"+r.row).checked);if(!sel.length)return toast("علّم على تحصيل واحد على الأقل");
+ if(!confirm("هتلغي "+sel.length+" تحصيل بإجمالي "+fmt(sel.reduce((t,r)=>t+r.a,0))+"؟"))return;
+ try{await load();const warns=[];let ok=0;
+  for(const r of sel){const c=customers.find(x=>x.n===r.n),ds=parseD(r.d),k=ds?colOf(ds):-1;
+   if(!c){warns.push(r.n+": العميل مش موجود");continue}
+   if(k<0){warns.push(r.n+": التاريخ "+r.d+" برة الشهر الحالي في الشيت (عدّل يدوي)");continue}
+   const have=c.pay[k]||0,nv=Math.max(0,have-r.a);if(have<r.a)warns.push(r.n+": اللي في الشيت أقل من المبلغ ("+fmt(have)+")");
+   c.pay[k]=nv;const row=c.row,rr=r.row,nid="X:"+r.id;
+   enqueue(async()=>{await put(colL(6+k)+row,[[nv>0?nv:""]]);await put2("CollectorLog","A"+rr,[[nid]])});ok++}
+  toast("اتلغى "+ok+" تحصيل ✔");if(warns.length)alert("اتلغى "+ok+" تحصيل.\nمش ممكن تلقائيًا:\n"+warns.join("\n"));history.back()}
+ catch(e){toast("خطأ: "+(e.message||e))}}
 // ===== تحليل صورة واتساب بالذكاء الصناعي (Gemini) =====
 const gemKey=()=>{try{return localStorage.getItem("gemKey")||""}catch(e){return""}};
 function saveGem(v){try{localStorage.setItem("gemKey",v.trim())}catch(e){}toast("اتحفظ المفتاح ✔")}
